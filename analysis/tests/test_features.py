@@ -1,3 +1,4 @@
+import json
 import pandas as pd
 import pytest
 
@@ -35,18 +36,26 @@ def test_extracts_dwell_flight_pointer_and_scroll_features():
     assert first["pointer_path_length"] == 5
     assert first["scroll_abs_total"] == 80
 
-def test_rejects_raw_typed_text():
+def test_load_events_rejects_raw_typed_text(tmp_path):
     data = frame()
-    data.loc[0, "payload"] = {"raw_text": "secret"}
+    data["payload"] = data["payload"].map(json.dumps)
+    data.loc[0, "payload"] = json.dumps({"raw_text": "secret"})
+    path = tmp_path / "events.csv"
+    data.to_csv(path, index=False)
     with pytest.raises(ValueError, match="prohibited"):
-        from src.features import _payload
-        data["payload_obj"] = data["payload"].map(_payload)
-        forbidden = {"text", "raw_text", "key", "key_value", "character", "clipboard", "password"}
-        if forbidden.intersection(data.loc[0, "payload_obj"]):
-            raise ValueError("Input contains prohibited raw-text or key-value fields")
+        load_events(path)
 
 def test_load_events_requires_schema(tmp_path):
     path = tmp_path / "bad.csv"
     pd.DataFrame({"session_id": ["x"]}).to_csv(path, index=False)
     with pytest.raises(ValueError, match="Missing required"):
+        load_events(path)
+
+def test_load_events_rejects_mixed_labels_within_session(tmp_path):
+    data = frame()
+    data["payload"] = data["payload"].map(json.dumps)
+    data.loc[1, "label"] = "unexpected_condition"
+    path = tmp_path / "mixed.csv"
+    data.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="multiple label"):
         load_events(path)
