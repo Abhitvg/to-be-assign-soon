@@ -1,5 +1,4 @@
 import json
-from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -11,22 +10,36 @@ REQUIRED_COLUMNS = {
     "event_type", "elapsed_ms", "payload"
 }
 ALLOWED_EVENT_TYPES = {"key_down", "key_up", "pointer", "scroll", "task"}
+ALLOWED_PAYLOAD_KEYS = {
+    "key_class", "action", "value", "x", "y", "delta", "pointer_type"
+}
+
 
 def _payload(value: Any) -> dict:
     if isinstance(value, dict):
-        return value
-    if pd.isna(value) or value == "":
-        return {}
-    parsed = json.loads(value)
+        parsed = value
+    elif value is None or (isinstance(value, float) and np.isnan(value)) or value == "":
+        parsed = {}
+    else:
+        parsed = json.loads(value)
     if not isinstance(parsed, dict):
         raise ValueError("payload must be a JSON object")
+    unexpected = set(parsed) - ALLOWED_PAYLOAD_KEYS
+    if unexpected:
+        raise ValueError("payload contains prohibited or unsupported fields")
+    if any(isinstance(item, (dict, list)) for item in parsed.values()):
+        raise ValueError("payload values must be scalar")
     return parsed
+
 
 def load_events(path: str | Path) -> pd.DataFrame:
     frame = pd.read_csv(path)
     missing = REQUIRED_COLUMNS - set(frame.columns)
     if missing:
         raise ValueError(f"Missing required columns: {sorted(missing)}")
+    extra = set(frame.columns) - REQUIRED_COLUMNS
+    if extra:
+        raise ValueError(f"Unsupported input columns: {sorted(extra)}")
     if frame.empty:
         raise ValueError("Input dataset is empty")
     if frame[list(REQUIRED_COLUMNS - {"payload"})].isna().any().any():
@@ -34,17 +47,14 @@ def load_events(path: str | Path) -> pd.DataFrame:
     if not set(frame["event_type"]).issubset(ALLOWED_EVENT_TYPES):
         raise ValueError("Input contains unsupported event types")
     frame["elapsed_ms"] = pd.to_numeric(frame["elapsed_ms"], errors="raise")
-    if (frame["elapsed_ms"] < 0).any():
-        raise ValueError("elapsed_ms cannot be negative")
+    if not np.isfinite(frame["elapsed_ms"]).all() or (frame["elapsed_ms"] < 0).any():
+        raise ValueError("elapsed_ms must be finite and non-negative")
     frame["payload_obj"] = frame["payload"].map(_payload)
     for column in ("participant_code", "label", "task_id"):
         if frame.groupby("session_id")[column].nunique().max() != 1:
             raise ValueError(f"A session_id maps to multiple {column} values")
-    forbidden = {"text", "raw_text", "key", "key_value", "character", "clipboard", "password"}
-    for payload in frame["payload_obj"]:
-        if forbidden.intersection(payload):
-            raise ValueError("Input contains prohibited raw-text or key-value fields")
     return frame.sort_values(["session_id", "elapsed_ms"], kind="stable")
+
 
 def _safe_stats(values: list[float], prefix: str) -> dict[str, float]:
     if not values:
@@ -56,6 +66,7 @@ def _safe_stats(values: list[float], prefix: str) -> dict[str, float]:
         f"{prefix}_median": float(np.median(arr)),
         f"{prefix}_p90": float(np.percentile(arr, 90)),
     }
+
 
 def extract_session_features(events: pd.DataFrame) -> pd.DataFrame:
     events = events.copy()
@@ -79,7 +90,6 @@ def extract_session_features(events: pd.DataFrame) -> pd.DataFrame:
                 scroll_deltas.append(float(payload["delta"]))
 
         dwell, flight = [], []
-        # Match key-up events to the earliest unmatched preceding key-down.
         pending_downs = []
         all_times = group[["event_type", "elapsed_ms"]].itertuples(index=False, name=None)
         previous_up = None
