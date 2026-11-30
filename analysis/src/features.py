@@ -58,6 +58,9 @@ def _safe_stats(values: list[float], prefix: str) -> dict[str, float]:
     }
 
 def extract_session_features(events: pd.DataFrame) -> pd.DataFrame:
+    events = events.copy()
+    if "payload_obj" not in events.columns:
+        events["payload_obj"] = events["payload"].map(_payload)
     rows = []
     for session_id, group in events.groupby("session_id", sort=True):
         group = group.sort_values("elapsed_ms", kind="stable")
