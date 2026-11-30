@@ -11,6 +11,10 @@ This package converts **approved, labelled event exports** into session-level be
 - The split is grouped by participant to prevent sessions from the same participant leaking across train and test sets.
 - Metrics are descriptive of the supplied dataset and protocol; they do not establish generalisation beyond that sample.
 
+## FP-Agent prior-work reproduction
+
+See [FP-Agent reproduction audit](FP_AGENT_REPRODUCTION_AUDIT.md) for the inspected author repository structure, classifier/evaluation design, compatibility gaps, and the outstanding dataset-verification checklist. The authors' results are prior work; this repository has not yet reproduced them.
+
 ## Input
 
 CSV with one event per row and columns:
