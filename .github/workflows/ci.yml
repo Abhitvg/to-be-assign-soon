@@ -22,6 +22,21 @@ jobs:
       - run: pip install -r requirements.txt
       - run: pytest -q
 
+  analysis-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: analysis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: analysis/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
   web-build:
     runs-on: ubuntu-latest
     defaults:
