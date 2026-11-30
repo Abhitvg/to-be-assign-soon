@@ -15,6 +15,7 @@ from sklearn.preprocessing import StandardScaler
 
 META = {"session_id", "participant_code", "label", "task_id"}
 
+
 def evaluate(features: pd.DataFrame, output_dir: str | Path, test_size: float = 0.25, random_state: int = 42) -> dict:
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -56,8 +57,6 @@ def evaluate(features: pd.DataFrame, output_dir: str | Path, test_size: float = 
         truth_binary = (y.iloc[test_idx] == positive_label).astype(int)
         fpr, tpr, thresholds = roc_curve(truth_binary, score)
         auc = roc_auc_score(truth_binary, score)
-        youden = tpr - fpr
-        best = int(np.argmax(youden))
         results["models"][name] = {
             "positive_label": positive_label,
             "accuracy": float(accuracy_score(y.iloc[test_idx], pred)),
@@ -66,7 +65,7 @@ def evaluate(features: pd.DataFrame, output_dir: str | Path, test_size: float = 
             "recall": float(recall_score(y.iloc[test_idx], pred, pos_label=positive_label, zero_division=0)),
             "f1": float(f1_score(y.iloc[test_idx], pred, pos_label=positive_label, zero_division=0)),
             "roc_auc": float(auc),
-            "youden_threshold": float(thresholds[best]),
+            "decision_threshold": 0.5,
             "confusion_matrix_labels": classes,
             "confusion_matrix": confusion_matrix(y.iloc[test_idx], pred, labels=classes).tolist(),
             "test_participants": sorted(groups.iloc[test_idx].unique().tolist()),
