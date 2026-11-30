@@ -17,11 +17,11 @@ See [FP-Agent reproduction audit](FP_AGENT_REPRODUCTION_AUDIT.md) for the inspec
 
 ## Input
 
-CSV with one event per row and columns:
+CSV with exactly one event per row and these columns:
 
 `session_id,participant_code,label,task_id,event_type,elapsed_ms,payload`
 
-`payload` is JSON. Supported payload fields are the event schema fields used by the collection API: `key_class`, `action`, `value`, `x`, `y`, `delta`, `pointer_type`. Never include typed text, key values, clipboard contents, passwords or free-form participant responses.
+`payload` is JSON. Supported payload fields are the event schema fields used by the collection API: `key_class`, `action`, `value`, `x`, `y`, `delta`, `pointer_type`. Unknown columns and payload fields are rejected. Never include typed text, key values, clipboard contents, passwords or free-form participant responses.
 
 Required label values are supplied by the study's documented condition mapping. The tool does not assume which label is human or agent.
 
@@ -34,7 +34,7 @@ pip install -r requirements.txt
 python -m src.run --input path/to/approved_events.csv --output outputs/run-001
 ```
 
-Outputs are written only from the supplied input: `session_features.csv`, `metrics.json`, and `roc_curve.csv`. The CLI refuses datasets with fewer than two labels or fewer than four distinct participants. It uses a participant-grouped holdout split.
+Outputs are written only from the supplied input: `session_features.csv`, `metrics.json`, and one ROC-coordinate CSV per model (`logistic_regression_roc.csv` and `random_forest_roc.csv`). The CLI refuses datasets with fewer than two labels or fewer than four distinct participants. It uses a participant-grouped holdout split.
 
 ## Current feature set
 
@@ -48,4 +48,4 @@ Because the browser intentionally records only broad key categories, this datase
 
 ## Interpretation
 
-The initial estimators are logistic regression and random forest baselines. Results include ROC AUC, balanced accuracy, precision, recall, F1, confusion matrix and a threshold-based operating point. Confidence intervals, repeated grouped cross-validation, calibration and subgroup analysis are planned follow-ups; do not claim they exist in this version.
+The initial estimators are logistic regression and random forest baselines. Results include ROC AUC, balanced accuracy, precision, recall, F1, confusion matrix and the estimator's default 0.5 decision threshold. No threshold tuning is performed on the test set. Confidence intervals, repeated grouped cross-validation, calibration and subgroup analysis are planned follow-ups; do not claim they exist in this version.
