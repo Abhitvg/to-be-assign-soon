@@ -37,6 +37,9 @@ def load_events(path: str | Path) -> pd.DataFrame:
     if (frame["elapsed_ms"] < 0).any():
         raise ValueError("elapsed_ms cannot be negative")
     frame["payload_obj"] = frame["payload"].map(_payload)
+    for column in ("participant_code", "label", "task_id"):
+        if frame.groupby("session_id")[column].nunique().max() != 1:
+            raise ValueError(f"A session_id maps to multiple {column} values")
     forbidden = {"text", "raw_text", "key", "key_value", "character", "clipboard", "password"}
     for payload in frame["payload_obj"]:
         if forbidden.intersection(payload):
